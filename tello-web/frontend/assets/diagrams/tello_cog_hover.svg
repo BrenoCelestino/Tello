@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360" role="img" aria-label="Ilustração de calibração de Centro de Gravidade em voo pairado estável">
+  <rect width="720" height="360" rx="18" fill="#0d1526"/>
+  <!-- Piso plano e iluminado -->
+  <line x1="60" y1="300" x2="660" y2="300" stroke="#334155" stroke-width="3"/>
+  <rect x="110" y="300" width="500" height="14" rx="4" fill="#1e293b"/>
+  <text x="360" y="336" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="13">Superfície plana, boa iluminação, ambiente interno SEM VENTO</text>
+
+  <!-- Cota de altura 1.0 - 1.5m -->
+  <line x1="140" y1="135" x2="140" y2="298" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 5"/>
+  <polygon points="140,132 134,144 146,144" fill="#38bdf8"/>
+  <polygon points="140,300 134,288 146,288" fill="#38bdf8"/>
+  <text x="155" y="220" fill="#38bdf8" font-family="system-ui,sans-serif" font-size="14" font-weight="700">1,0m — 1,5m</text>
+  <text x="155" y="240" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="12">Hover estável</text>
+
+  <!-- Feixe sensor inferior ToF/Óptico -->
+  <polygon points="360,152 300,300 420,300" fill="#22d3ee" fill-opacity="0.10"/>
+  <line x1="360" y1="152" x2="300" y2="300" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <line x1="360" y1="152" x2="420" y2="300" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+  <!-- Drone Tello em hover -->
+  <g transform="translate(360, 128)">
+    <rect x="-120" y="-18" width="90" height="6" rx="3" fill="#94a3b8"/>
+    <rect x="30" y="-18" width="90" height="6" rx="3" fill="#94a3b8"/>
+    <rect x="-86" y="-14" width="18" height="32" rx="4" fill="#cbd5e1"/>
+    <rect x="68" y="-14" width="18" height="32" rx="4" fill="#cbd5e1"/>
+    <path d="M -78 4 L 78 4" stroke="#475569" stroke-width="10" stroke-linecap="round"/>
+    <rect x="-46" y="-14" width="92" height="28" rx="14" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+    <rect x="-44" y="2" width="88" height="14" rx="7" fill="#1e293b"/>
+    <circle cx="0" cy="4" r="6" fill="#0f172a" stroke="#22d3ee" stroke-width="2"/>
+    <circle cx="24" cy="4" r="3.5" fill="#22c55e"/>
+  </g>
+
+  <!-- Badges laterais -->
+  <rect x="465" y="88" width="215" height="110" rx="12" fill="#172033" stroke="#334155"/>
+  <text x="480" y="114" fill="#22c55e" font-family="system-ui,sans-serif" font-size="13" font-weight="700">1. Solte os Analógicos</text>
+  <text x="480" y="136" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="12">Deixe o drone pairando</text>
+  <text x="480" y="156" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="12">sozinho sem tocar nos sticks.</text>
+  <text x="480" y="180" fill="#fbbf24" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Duração: ~15 segundos</text>
+</svg>

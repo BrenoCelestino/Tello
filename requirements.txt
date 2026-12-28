@@ -1,0 +1,9 @@
+# Dependencias principais do Tello Studio PC (espelho de tello-web/requirements.txt)
+fastapi
+uvicorn
+websockets
+av
+bleak
+pillow
+pytest
+httpx

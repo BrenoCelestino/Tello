@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Tello Studio PC — Controle, Câmera, GameSir T1d &amp; Calibração Guiada</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- BARRA SUPERIOR DE CONEXÃO, BATERIA, LINK & ATALHOS -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">DR</div>
+        <div>
+          <h1 class="brand-title">Tello Studio PC</h1>
+          <p class="brand-subtitle" id="last-command-label">Pronto para conectar</p>
+        </div>
+      </div>
+
+      <!-- Conexão & Seletor de Rede -->
+      <div class="connect-cluster" role="region" aria-label="Conexão com o drone">
+        <label class="sr-only" for="select-mode">Destino da conexão</label>
+        <select id="select-mode" title="Escolha entre o drone físico ou o simulador local no PC">
+          <option value="real">Drone Real (192.168.10.1)</option>
+          <option value="simulator">Simulador PC (Teste Offline)</option>
+        </select>
+
+        <label class="sr-only" for="select-bind-ip">Adaptador de rede Wi-Fi</label>
+        <select id="select-bind-ip" title="Placa Wi-Fi conectada ao TELLO-XXXXXX">
+          <option value="auto">Rede: Auto (Wi-Fi Tello)</option>
+        </select>
+
+        <button type="button" id="btn-refresh-net" class="btn-icon" title="Atualizar adaptadores de rede">⟳</button>
+        <button type="button" id="btn-connect" class="btn-primary">Conectar</button>
+      </div>
+
+      <!-- Status de Bateria, Wi-Fi e Controle Físico -->
+      <div class="telemetry-strip">
+        <div class="pill pill-conn" id="pill-conn">
+          <span class="dot" id="dot-conn"></span>
+          <div>
+            <div class="pill-label">CONEXÃO</div>
+            <div class="pill-val" id="val-conn">OFFLINE</div>
+          </div>
+        </div>
+
+        <div class="pill pill-bat" id="pill-bat">
+          <div class="bat-bar-wrap" aria-hidden="true">
+            <div class="bat-bar-fill" id="bat-bar-fill"></div>
+          </div>
+          <div>
+            <div class="pill-label">BATERIA</div>
+            <div class="pill-val"><span id="val-bat">--%</span> <small id="val-bat-time"></small></div>
+          </div>
+        </div>
+
+        <div class="pill">
+          <div>
+            <div class="pill-label">WI-FI / RTT</div>
+            <div class="pill-val"><span id="val-wifi">--%</span> <small id="val-rtt">-- ms</small></div>
+          </div>
+        </div>
+
+        <button type="button" class="pill pill-btn" commandfor="dialog-controller" command="show-modal" title="Abrir configuração de GameSir T1d BLE e Gamepads">
+          <span class="dot" id="dot-gamepad"></span>
+          <div>
+            <div class="pill-label">CONTROLE FÍSICO</div>
+            <div class="pill-val" id="val-gamepad">Nenhum / Teclado</div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Navegação dos Assistentes + Emergência -->
+      <nav class="header-actions" aria-label="Ferramentas principais">
+        <button type="button" class="btn-secondary" commandfor="dialog-calibration" command="show-modal">Calibração Guiada</button>
+        <button type="button" class="btn-secondary" commandfor="dialog-tutorial" command="show-modal">Tutorial Controle</button>
+        <button type="button" class="btn-secondary" commandfor="dialog-media" command="show-modal">
+          <span class="rec-dot log-live-dot" id="top-log-dot" aria-hidden="true" title="Coletor de logs gravando em disco"></span>
+          <span>Mídia &amp; Logs</span>
+        </button>
+        <button type="button" id="btn-theme-toggle" class="btn-icon" title="Alternar tema claro/escuro" aria-label="Alternar tema claro e escuro">◐</button>
+        <button type="button" id="btn-emergency" class="btn-danger" title="Corta todos os motores imediatamente (Shift+Esc)">EMERGÊNCIA</button>
+      </nav>
+    </header>
+
+    <!-- BANNER DE ALERTA CRÍTICO -->
+    <div id="alert-banner" class="alert-banner" hidden></div>
+
+    <!-- COCKPIT PRINCIPAL: JOYSTICK ESQ + FPV + JOYSTICK DIR -->
+    <main class="cockpit-grid">
+      <!-- PAINEL ESQUERDO -->
+      <aside class="side-panel">
+        <section class="panel-card">
+          <h2 class="card-heading">Stick Esquerdo <span class="badge" id="badge-stick-mode">Modo 2</span></h2>
+          <p class="stick-hint" id="hint-left-stick">Subir / Descer &amp; Girar (Yaw)</p>
+          <div class="vstick-area" id="vstick-left" tabindex="0" aria-label="Joystick virtual esquerdo">
+            <div class="vstick-cross"></div>
+            <div class="vstick-knob" id="vstick-left-knob"></div>
+          </div>
+          <div class="stick-readout">
+            <span>T: <b id="read-throttle">0.00</b></span>
+            <span>Y: <b id="read-yaw">0.00</b></span>
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <h2 class="card-heading">Ações de Voo</h2>
+          <div class="flight-btn-grid">
+            <button type="button" id="btn-takeoff" class="btn-action btn-takeoff">Decolar</button>
+            <button type="button" id="btn-land" class="btn-action btn-land">Pousar</button>
+            <button type="button" id="btn-throw" class="btn-action">Throw &amp; Go</button>
+            <button type="button" id="btn-palm" class="btn-action">Palm Land</button>
+            <button type="button" id="btn-bounce" class="btn-action">Bounce</button>
+            <button type="button" id="btn-fast" class="btn-action">Modo FAST</button>
+          </div>
+          <div class="flip-section">
+            <div class="sub-label">Flips 8D (Requer Bateria &gt; 50% no ar)</div>
+            <div class="flip-pad">
+              <span></span><button type="button" class="btn-mini" data-flip="0" title="Flip Frente">↑</button><span></span>
+              <button type="button" class="btn-mini" data-flip="1" title="Flip Esquerda">←</button>
+              <button type="button" id="btn-cancel-land" class="btn-mini btn-warn" title="Parar/Cancelar pouso">⏹</button>
+              <button type="button" class="btn-mini" data-flip="3" title="Flip Direita">→</button>
+              <span></span><button type="button" class="btn-mini" data-flip="2" title="Flip Trás">↓</button><span></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <h2 class="card-heading">Limites do Drone</h2>
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="slider-alt-limit">Limite de Altitude</label>
+              <span id="val-alt-limit">10 m</span>
+            </div>
+            <input type="range" id="slider-alt-limit" min="2" max="30" step="1" value="10">
+          </div>
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="slider-low-bat">Alerta Bateria Baixa</label>
+              <span id="val-low-bat">15%</span>
+            </div>
+            <input type="range" id="slider-low-bat" min="10" max="50" step="5" value="15">
+          </div>
+        </section>
+      </aside>
+
+      <!-- VISOR CENTRAL DE VÍDEO + HUD + GRAVAÇÃO -->
+      <section class="fpv-stage">
+        <div class="fpv-viewport" id="fpv-viewport">
+          <canvas id="fpv-canvas" width="960" height="720"></canvas>
+
+          <!-- Overlay HUD Aeronáutico -->
+          <div class="hud-overlay">
+            <div class="hud-top">
+              <div class="hud-chips">
+                <span class="hud-chip" id="hud-fly-mode">OFFLINE</span>
+                <span class="hud-chip" id="hud-video-stats">0 FPS · 0 kbps</span>
+                <span class="hud-chip rec-chip" id="hud-rec-badge" hidden>● REC <span id="hud-rec-timer">00:00</span></span>
+              </div>
+              <div class="hud-sensors">
+                <span class="sensor-badge" id="sens-imu">IMU</span>
+                <span class="sensor-badge" id="sens-baro">BARO</span>
+                <span class="sensor-badge" id="sens-vis">VISÃO</span>
+                <span class="sensor-badge" id="sens-grav">GRAV</span>
+                <span class="sensor-badge" id="sens-wind" hidden>VENTO!</span>
+              </div>
+            </div>
+
+            <!-- Horizonte artificial central discreto -->
+            <div class="hud-horizon-wrap" aria-hidden="true">
+              <svg id="hud-horizon-svg" viewBox="0 0 220 120" width="220" height="120">
+                <g id="hud-horizon-line" transform="translate(110,60) rotate(0)">
+                  <line x1="-70" y1="0" x2="-24" y2="0" stroke="rgba(56,189,248,0.65)" stroke-width="2"/>
+                  <line x1="24" y1="0" x2="70" y2="0" stroke="rgba(56,189,248,0.65)" stroke-width="2"/>
+                </g>
+                <path d="M 101 60 L 110 60 L 110 66 M 119 60 L 110 60" stroke="#22d3ee" stroke-width="2" fill="none"/>
+              </svg>
+            </div>
+
+            <div class="hud-bottom">
+              <div class="hud-metric"><small>ALTURA</small><strong id="hud-alt">0.0 m</strong></div>
+              <div class="hud-metric"><small>VELOCIDADE</small><strong id="hud-spd">0.0 m/s</strong></div>
+              <div class="hud-metric"><small>TEMPO DE VOO</small><strong id="hud-fly-time">00:00</strong></div>
+              <div class="hud-metric"><small>SENSOR ToF</small><strong id="hud-tof">--</strong></div>
+              <div class="hud-metric"><small>FIRMWARE</small><strong id="hud-fw">--</strong></div>
+            </div>
+          </div>
+
+          <!-- Guia inicial quando desconectado -->
+          <div class="empty-video-overlay" id="empty-video-overlay">
+            <img src="/assets/tello/guide_howtoconnect.png" alt="Drone Tello pronto para conectar" class="hero-drone-img">
+            <h2>Conecte-se ao DJI / Ryze Tello</h2>
+            <p>1. Ligue o drone no botão lateral. 2. Conecte este computador ao Wi-Fi <code>TELLO-XXXXXX</code>. 3. Clique em <b>Conectar</b> lá no topo.</p>
+            <p id="video-diag-line" class="muted-text"></p>
+            <div class="hero-actions">
+              <button type="button" id="btn-quick-real" class="btn-primary">Conectar ao Drone Real</button>
+              <button type="button" id="btn-quick-sim" class="btn-secondary">Testar no Simulador do PC</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra de Controles de Gravação e Câmera -->
+        <div class="camera-toolbar">
+          <div class="cam-group">
+            <button type="button" id="btn-record" class="btn-rec">
+              <span class="rec-dot"></span>
+              <span id="btn-record-label">Gravar Câmera (MP4)</span>
+            </button>
+            <button type="button" id="btn-photo" class="btn-secondary">Tirar Foto (JPG)</button>
+            <span class="rec-file-info" id="rec-file-info"></span>
+          </div>
+
+          <div class="cam-group">
+            <button type="button" id="btn-aspect" class="btn-mini-pill" title="Alternar formato 4:3 Wide ou 16:9 Zoom">4:3 Wide</button>
+            <button type="button" id="btn-ev" class="btn-mini-pill" title="Alternar exposição da câmera">EV 0</button>
+            <label class="sr-only" for="select-bitrate">Bitrate de vídeo</label>
+            <select id="select-bitrate" class="select-compact" title="Taxa de bits do vídeo H.264">
+              <option value="0">Bitrate: Auto</option>
+              <option value="1">1 Mbps</option>
+              <option value="2">1.5 Mbps</option>
+              <option value="3" selected>3 Mbps</option>
+              <option value="5">4 Mbps</option>
+            </select>
+            <button type="button" id="btn-keyframe" class="btn-mini-pill" title="Solicitar novo I-Frame H.264">Atualizar Vídeo</button>
+            <button type="button" id="btn-fullscreen" class="btn-mini-pill" title="Tela cheia">⛶</button>
+          </div>
+        </div>
+
+        <div id="toast-area" class="toast-area" role="status" aria-live="polite"></div>
+      </section>
+
+      <!-- PAINEL DIREITO -->
+      <aside class="side-panel">
+        <section class="panel-card">
+          <h2 class="card-heading">Stick Direito <span class="badge">Direção</span></h2>
+          <p class="stick-hint" id="hint-right-stick">Frente / Trás &amp; Esquerda / Direita</p>
+          <div class="vstick-area" id="vstick-right" tabindex="0" aria-label="Joystick virtual direito">
+            <div class="vstick-cross"></div>
+            <div class="vstick-knob" id="vstick-right-knob"></div>
+          </div>
+          <div class="stick-readout">
+            <span>R: <b id="read-roll">0.00</b></span>
+            <span>P: <b id="read-pitch">0.00</b></span>
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <h2 class="card-heading">Atitude &amp; IMU Ao Vivo</h2>
+          <dl class="imu-kv-grid">
+            <div><dt>Roll</dt><dd id="val-roll">0.0°</dd></div>
+            <div><dt>Pitch</dt><dd id="val-pitch">0.0°</dd></div>
+            <div><dt>Yaw</dt><dd id="val-yaw">0.0°</dd></div>
+            <div><dt>Acc X/Y/Z</dt><dd id="val-acc">0.00, 0.00, -1.00 g</dd></div>
+          </dl>
+          <div class="quick-links-col">
+            <button type="button" class="btn-outline" commandfor="dialog-calibration" command="show-modal">Abrir Guia IMU (6 Passos)</button>
+            <button type="button" class="btn-outline" commandfor="dialog-controller" command="show-modal">Buscar Controle GameSir T1d</button>
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <h2 class="card-heading">Atalhos do Teclado</h2>
+          <ul class="shortcut-list">
+            <li><kbd>W</kbd>/<kbd>S</kbd> Subir / Descer · <kbd>A</kbd>/<kbd>D</kbd> Girar</li>
+            <li><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Frente / Trás / Lados</li>
+            <li><kbd>Espaço</kbd> Decolar / Pousar · <kbd>Shift</kbd> FAST</li>
+            <li><kbd>R</kbd> Gravar MP4 · <kbd>P</kbd> Foto · <kbd>Shift+Esc</kbd> Emergência</li>
+          </ul>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       MODAL 1: CONTROLE FÍSICO (GameSir T1d BLE + Gamepad USB)
+       ========================================================= -->
+  <dialog id="dialog-controller" class="modal-dialog modal-xl" aria-labelledby="title-controller" closedby="any">
+    <div class="modal-header">
+      <h2 id="title-controller">Controle Físico — Conexão, Mapeamento &amp; Teste ao Vivo</h2>
+      <button type="button" class="btn-close" commandfor="dialog-controller" command="close" aria-label="Fechar janela">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="controller-layout">
+        <!-- Coluna 1: Busca e Conexão BLE / Web Bluetooth / USB -->
+        <div class="subpanel">
+          <h3>1. Controle Oficial Tello (GameSir T1d Bluetooth BLE)</h3>
+          <p class="muted-text">Ligue o controle GameSir T1d (o LED verde piscará). <b>Não</b> precisa parear antes nas configurações do Windows — busque direto abaixo:</p>
+
+          <div class="row-actions">
+            <button type="button" id="btn-ble-scan" class="btn-primary">Procurar GameSir T1d (Bluetooth PC)</button>
+            <button type="button" id="btn-web-bt" class="btn-secondary" title="Usar Web Bluetooth do Chrome/Edge">Via Web Bluetooth</button>
+            <button type="button" id="btn-ble-disconnect" class="btn-outline" hidden>Desconectar BLE</button>
+          </div>
+
+          <label class="inline-check">
+            <input type="checkbox" id="chk-ble-show-all">
+            <span>Mostrar todos os dispositivos BLE com nome (caso não apareça como GameSir)</span>
+          </label>
+
+          <div id="ble-status-card" class="status-box">
+            <strong>Status BLE:</strong> <span id="ble-status-text">Desconectado</span>
+          </div>
+
+          <ul id="ble-device-list" class="device-list" aria-label="Dispositivos Bluetooth encontrados">
+            <li class="device-empty">Clique em "Procurar GameSir T1d" para localizar o controle próximo ao PC.</li>
+          </ul>
+
+          <hr class="sep">
+          <h3>2. Controles USB / Bluetooth Padrão (Xbox, PS4/PS5, 8BitDo)</h3>
+          <p class="muted-text">Conecte via cabo USB ou Bluetooth do sistema e aperte qualquer botão para ativar automaticamente no navegador:</p>
+          <div id="hid-gamepad-status" class="status-box">Nenhum gamepad HID ativo. Pressione um botão no controle conectado.</div>
+
+          <hr class="sep">
+          <h3>3. Ajustes de Sensibilidade &amp; Modo de Stick</h3>
+          <label class="inline-check">
+            <input type="checkbox" id="chk-pilot-enable" checked>
+            <span>Enviar movimentos do controle físico para pilotar o drone</span>
+          </label>
+
+          <div class="field-row">
+            <label for="select-profile-mode">Modo de Controle (Sticks):</label>
+            <select id="select-profile-mode">
+              <option value="mode2">Modo 2 (Padrão DJI: Esq=Alt/Giro, Dir=Frente/Lados)</option>
+              <option value="mode1">Modo 1 (Japonês: Esq=Frente/Giro, Dir=Alt/Lados)</option>
+              <option value="mode3">Modo 3 (Esq=Frente/Lados, Dir=Alt/Giro)</option>
+            </select>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-head"><label for="slider-deadzone">Zona Morta (Anti-Drift)</label><span id="val-deadzone">8%</span></div>
+            <input type="range" id="slider-deadzone" min="0" max="0.30" step="0.01" value="0.08">
+          </div>
+          <div class="slider-group">
+            <div class="slider-head"><label for="slider-expo">Curva Exponencial (Suavidade)</label><span id="val-expo">25%</span></div>
+            <input type="range" id="slider-expo" min="0" max="0.80" step="0.05" value="0.25">
+          </div>
+
+          <div class="invert-row">
+            <label><input type="checkbox" id="inv-roll"> Inverter Roll</label>
+            <label><input type="checkbox" id="inv-pitch"> Inverter Pitch</label>
+            <label><input type="checkbox" id="inv-throttle"> Inverter Throttle</label>
+            <label><input type="checkbox" id="inv-yaw"> Inverter Yaw</label>
+          </div>
+
+          <div class="row-actions">
+            <button type="button" id="btn-save-profile" class="btn-primary">Salvar Ajustes do Controle</button>
+          </div>
+        </div>
+
+        <!-- Coluna 2: Diagrama SVG Vivo + Mapeamento -->
+        <div class="subpanel">
+          <h3>Monitor em Tempo Real dos Analógicos &amp; Botões</h3>
+          <div id="controller-tester-svg-host" class="svg-host"></div>
+
+          <div class="raw-axes-grid">
+            <div class="axis-pill"><span>LX</span><b id="raw-lx">512</b></div>
+            <div class="axis-pill"><span>LY</span><b id="raw-ly">512</b></div>
+            <div class="axis-pill"><span>RX</span><b id="raw-rx">512</b></div>
+            <div class="axis-pill"><span>RY</span><b id="raw-ry">512</b></div>
+            <div class="axis-pill"><span>L2</span><b id="raw-l2">0</b></div>
+            <div class="axis-pill"><span>R2</span><b id="raw-r2">0</b></div>
+          </div>
+
+          <h4>Mapeamento de Ações Rápidas (GameSir T1d / Gamepad)</h4>
+          <div id="button-map-table" class="map-grid"></div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- =========================================================
+       MODAL 2: CALIBRAÇÃO GUIADA COM IMAGENS (IMU, CoG, Sticks, Hélices)
+       ========================================================= -->
+  <dialog id="dialog-calibration" class="modal-dialog modal-xl" aria-labelledby="title-calibration" closedby="any">
+    <div class="modal-header">
+      <h2 id="title-calibration">Assistente Guiado de Calibração &amp; Manutenção</h2>
+      <button type="button" class="btn-close" commandfor="dialog-calibration" command="close" aria-label="Fechar janela">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Seções de calibração" data-tab-group="cal">
+        <button type="button" role="tab" id="tab-cal-imu" aria-selected="true" focusgroupstart>IMU (6 Posições Guiadas)</button>
+        <button type="button" role="tab" id="tab-cal-cog">Centro de Gravidade (CoG)</button>
+        <button type="button" role="tab" id="tab-cal-sticks">Sticks do Controle</button>
+        <button type="button" role="tab" id="tab-cal-props">Hélices &amp; Sensores</button>
+      </div>
+
+      <!-- Painel 1: Calibração Guiada IMU 6 Posições -->
+      <div role="tabpanel" aria-labelledby="tab-cal-imu" tabindex="0">
+        <div class="tabpanel-inner">
+          <div class="cal-wizard-grid">
+            <div class="cal-visual-col">
+              <div class="cal-image-frame">
+                <img id="cal-step-photo" src="/assets/tello/imu_icon_step_01.png" alt="Ilustração da posição atual do Tello para calibração">
+                <div class="cal-blueprint-wrap">
+                  <img id="cal-step-blueprint" src="/assets/tello/imu_state1.png" alt="Esquema em grade azul da posição">
+                </div>
+              </div>
+              <div class="cal-steps-dots" id="cal-steps-dots" aria-label="Progresso das 6 posições"></div>
+              <div class="cal-progress-bar">
+                <div class="cal-progress-fill" id="cal-progress-fill"></div>
+              </div>
+              <div class="cal-progress-label">
+                <span id="cal-progress-text">Etapa 0 de 6 — Preparação</span>
+                <span id="cal-drone-pct">0%</span>
+              </div>
+            </div>
+
+            <div class="cal-guide-col">
+              <div class="step-badge" id="cal-step-badge">PREPARAÇÃO OBRIGATÓRIA</div>
+              <h3 id="cal-step-title">Prepare o drone antes de iniciar a calibração da IMU</h3>
+              <p id="cal-step-desc" class="step-desc"></p>
+
+              <ul class="checklist" id="cal-step-bullets"></ul>
+
+              <div class="accel-live-box">
+                <div>
+                  <span class="sub-label">Leitura Acelerômetro em Tempo Real (g):</span>
+                  <div class="accel-vals" id="cal-accel-vals">X: 0.00g · Y: 0.00g · Z: -1.00g</div>
+                </div>
+                <span class="match-pill" id="cal-orient-match">Aguardando leitura</span>
+              </div>
+
+              <div class="wizard-actions">
+                <button type="button" id="btn-cal-prev" class="btn-outline">← Posição Anterior</button>
+                <button type="button" id="btn-cal-start-imu" class="btn-primary">Iniciar Calibração IMU no Drone</button>
+                <button type="button" id="btn-cal-next" class="btn-secondary">Próxima Posição →</button>
+              </div>
+              <div class="cal-note">
+                Dica: Você pode clicar em <b>Próxima Posição</b> para estudar todas as 6 posições mesmo sem o drone conectado, ou conectar ao drone/simulador para acompanhar o avanço automático do LED e do progresso (`0x005B`).
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Painel 2: Centro de Gravidade -->
+      <div role="tabpanel" aria-labelledby="tab-cal-cog" hidden="until-found">
+        <div class="tabpanel-inner">
+          <div class="cal-wizard-grid">
+            <div class="cal-visual-col">
+              <div class="cal-image-frame dark-frame">
+                <img src="/assets/diagrams/tello_cog_hover.svg" alt="Drone Tello pairando em ambiente interno a 1 metro de altura para calibração de Centro de Gravidade">
+              </div>
+            </div>
+            <div class="cal-guide-col">
+              <div class="step-badge">CALIBRAÇÃO DINÂMICA EM VOO (`0x1054` payload `0x01`)</div>
+              <h3>Calibração do Centro de Gravidade (CoG)</h3>
+              <p class="step-desc">Compensa desvios de equilíbrio quando o drone tende a escorregar para um lado durante o pairado (ex.: após trocar hélices ou usar protetores).</p>
+              <ol class="checklist">
+                <li>Escolha um local <b>interno, bem iluminado e totalmente sem vento</b>.</li>
+                <li>Certifique-se de que as hélices estão corretamente montadas (`CW` vs `CCW`).</li>
+                <li><b>Decole</b> o drone e aguarde ele pairar estável a cerca de <b>1,0 a 1,5 metro</b> do chão.</li>
+                <li>Clique no botão abaixo e <b>não toque nos analógicos por 15 segundos</b> enquanto ele calibra.</li>
+              </ol>
+              <div class="accel-live-box">
+                <div>
+                  <span class="sub-label">Status de Pairado &amp; Cronômetro:</span>
+                  <div class="accel-vals" id="cog-status-text">Aguardando início</div>
+                </div>
+                <span class="match-pill" id="cog-timer-pill">15.0 s</span>
+              </div>
+              <div class="wizard-actions">
+                <button type="button" id="btn-cal-gravity" class="btn-primary">Calibrar Centro de Gravidade Agora</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Painel 3: Calibração dos Sticks do Controle -->
+      <div role="tabpanel" aria-labelledby="tab-cal-sticks" hidden="until-found">
+        <div class="tabpanel-inner">
+          <h3>Calibração Guiada dos Analógicos do GameSir T1d / Controle Físico</h3>
+          <p class="muted-text">Os potenciômetros do GameSir T1d enviam valores brutos (<code>0..1023</code>, centro nominal <code>512</code>). Siga os 3 passos para eliminar qualquer drift:</p>
+
+          <div class="stick-cal-grid">
+            <div class="stick-cal-canvas-box">
+              <canvas id="stick-cal-canvas" width="520" height="240"></canvas>
+              <div class="stick-cal-nums">
+                <span>LX: <b id="sc-lx">512</b> [<i id="sc-lx-range">0..1023</i>]</span>
+                <span>LY: <b id="sc-ly">512</b> [<i id="sc-ly-range">0..1023</i>]</span>
+                <span>RX: <b id="sc-rx">512</b> [<i id="sc-rx-range">0..1023</i>]</span>
+                <span>RY: <b id="sc-ry">512</b> [<i id="sc-ry-range">0..1023</i>]</span>
+              </div>
+            </div>
+            <div class="stick-cal-steps">
+              <div class="cal-step-card">
+                <b>Passo 1 — Ponto Neutro (Solte os dois analógicos)</b>
+                <p>Com os polegares fora dos sticks, capture o centro real em repouso.</p>
+                <button type="button" id="btn-sc-center" class="btn-secondary">Capturar Centro Neutro</button>
+              </div>
+              <div class="cal-step-card">
+                <b>Passo 2 — Limites Máximos (Gire os dois sticks em círculos)</b>
+                <p>Clique para iniciar a captura por 5 segundos e faça 2 círculos completos encostando nas bordas de ambos os analógicos.</p>
+                <button type="button" id="btn-sc-extents" class="btn-secondary">Medir Limites Máximos (5s)</button>
+              </div>
+              <div class="cal-step-card">
+                <b>Passo 3 — Gravar ou Restaurar</b>
+                <div class="row-actions">
+                  <button type="button" id="btn-sc-save" class="btn-primary">Salvar Calibração do Controle</button>
+                  <button type="button" id="btn-sc-reset" class="btn-outline">Restaurar Padrão (0..512..1023)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Painel 4: Hélices CW vs CCW & Sensores -->
+      <div role="tabpanel" aria-labelledby="tab-cal-props" hidden="until-found">
+        <div class="tabpanel-inner">
+          <div class="cal-wizard-grid">
+            <div class="cal-visual-col">
+              <div class="cal-image-frame dark-frame">
+                <img src="/assets/diagrams/tello_props.svg" alt="Mapa diagonal das hélices marcadas CW e lisas CCW no DJI Tello">
+              </div>
+            </div>
+            <div class="cal-guide-col">
+              <h3>Reinstalação Correta das Hélices Após Calibração da IMU</h3>
+              <p class="step-desc">Montar uma hélice invertida impede a decolagem ou faz o drone capotar na hora. Observe as pequenas marcas/entalhes próximas ao eixo central:</p>
+              <ul class="checklist">
+                <li><b>Dianteiro-Esquerdo (FL) e Traseiro-Direito (RR):</b> Instale as hélices <b>COM marcação/entalhe (`CW`)</b>. Os pés desses motores também possuem marcação combinando.</li>
+                <li><b>Dianteiro-Direito (FR) e Traseiro-Esquerdo (RL):</b> Instale as hélices <b>LISAS / sem marca (`CCW`)</b>.</li>
+                <li>Encaixe firmemente deixando uma pequena folga de ~1 mm para a ferramenta removedora, e gire cada hélice com o dedo antes de ligar.</li>
+              </ul>
+              <h4>Diagnóstico dos Sensores Reportados pelo Drone</h4>
+              <div class="sensor-table-live" id="sensor-diag-grid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- =========================================================
+       MODAL 3: TUTORIAL INTERATIVO DE USO DO CONTROLE
+       ========================================================= -->
+  <dialog id="dialog-tutorial" class="modal-dialog modal-xl" aria-labelledby="title-tutorial" closedby="any">
+    <div class="modal-header">
+      <h2 id="title-tutorial">Tutorial Completo do Controle — Botões, Combos &amp; Pilotagem</h2>
+      <button type="button" class="btn-close" commandfor="dialog-tutorial" command="close" aria-label="Fechar janela">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Capítulos do tutorial do controle" data-tab-group="tut">
+        <button type="button" role="tab" id="tab-tut-buttons" aria-selected="true" focusgroupstart>Mapa Interativo de Botões</button>
+        <button type="button" role="tab" id="tab-tut-connect">Como Ligar &amp; Conectar</button>
+        <button type="button" role="tab" id="tab-tut-sticks">Como Pilotar &amp; Modos</button>
+      </div>
+
+      <!-- Aba 1: Mapa Interativo de Botões -->
+      <div role="tabpanel" aria-labelledby="tab-tut-buttons" tabindex="0">
+        <div class="tabpanel-inner">
+          <p class="muted-text">Passe o mouse, clique em qualquer botão do controle abaixo <b>ou aperte um botão físico no controle conectado</b> para ver sua função exata:</p>
+
+          <div class="tutorial-map-layout">
+            <div>
+              <div id="tutorial-svg-host" class="svg-host"></div>
+              <figure class="official-ref-fig">
+                <img src="/assets/tello/bluetooth_connect_en.png" alt="Diagrama oficial Ryze Tello dos atalhos padrão do GameSir T1d">
+                <figcaption>Referência oficial extraída do aplicativo Ryze Tello (`bluetooth_connect_en.png`)</figcaption>
+              </figure>
+            </div>
+
+            <div class="tutorial-inspector">
+              <div class="inspector-card" id="tutorial-btn-inspector">
+                <div class="step-badge" id="tut-btn-badge">BOTÃO SELECIONADO</div>
+                <h3 id="tut-btn-name">Clique ou aperte um botão no controle</h3>
+                <p id="tut-btn-equiv" class="muted-text">Equivalência: GameSir T1d / Xbox / PlayStation</p>
+                <div id="tut-btn-actions" class="tut-action-list"></div>
+              </div>
+
+              <h4>Tabela Completa de Comandos no Controle</h4>
+              <table class="ref-table">
+                <thead>
+                  <tr><th>Botão / Combo</th><th>Função no Drone / Web App</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><kbd>R2 + Y</kbd></td><td><b>Decolar / Pousar Automático</b> (combo de segurança contra toque acidental)</td></tr>
+                  <tr><td><kbd>R2 + B</kbd></td><td><b>Cancelar Pouso / Freio no Ar</b> (zera comandos de stick)</td></tr>
+                  <tr><td><kbd>L2 + D-Pad ↑/↓/←/→</kbd></td><td><b>Flip Acrobático 360°</b> (Frente, Trás, Esquerda ou Direita; requer bateria &gt; 50%)</td></tr>
+                  <tr><td><kbd>R1</kbd></td><td><b>Tirar Foto (JPG)</b> e salvar na Galeria do PC</td></tr>
+                  <tr><td><kbd>L1</kbd></td><td><b>Iniciar / Parar Gravação de Vídeo (MP4)</b> da câmera</td></tr>
+                  <tr><td><kbd>L2</kbd> (segurar só ele)</td><td><b>Modo Rápido (FAST / Sport)</b> enquanto mantiver pressionado</td></tr>
+                  <tr><td><kbd>A</kbd></td><td>Ativar / Desativar <b>Modo Bounce</b> (sobe e desce entre 0,5 m e 1,2 m)</td></tr>
+                  <tr><td><kbd>X</kbd></td><td>Alternar formato da câmera: <b>4:3 Wide ↔ 16:9 Zoom</b></td></tr>
+                  <tr><td><kbd>D-Pad ↑ / ↓</kbd></td><td>Aumentar / Diminuir <b>Exposição da Câmera (EV)</b></td></tr>
+                  <tr><td><kbd>C1</kbd> / <kbd>C2</kbd></td><td><b>C1:</b> Throw &amp; Go (no chão) · <b>C2:</b> Palm Land (pouso na mão)</td></tr>
+                  <tr class="danger-row"><td><kbd>C1 + C2 + L1 + R1</kbd></td><td><b>PARADA DE EMERGÊNCIA:</b> corta instantaneamente os 4 motores no ar!</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aba 2: Como Ligar e Conectar -->
+      <div role="tabpanel" aria-labelledby="tab-tut-connect" hidden="until-found">
+        <div class="tabpanel-inner">
+          <div class="connect-guide-grid">
+            <div class="guide-card">
+              <div class="step-badge">OPÇÃO A — GAMESIR T1D (BLUETOOTH BLE)</div>
+              <h3>Passo a Passo para GameSir T1d / T1s</h3>
+              <ol class="checklist">
+                <li>Certifique-se de que o <b>Bluetooth do Windows está ligado</b>, mas <b>NÃO</b> tente parear o GameSir T1d pelas Configurações do Windows (ele usa canal GATT BLE direto).</li>
+                <li>Ligue o controle pressionando o botão central <b>Power</b>. O LED verde ficará piscando aguardando conexão.</li>
+                <li>Abra a janela <b>Controle Físico</b> no topo deste site e clique em <b>Procurar GameSir T1d (Bluetooth PC)</b>.</li>
+                <li>Quando aparecer <code>Gamesir-T1d-XXXX</code>, clique em <b>Conectar</b>. O LED verde do controle ficará aceso contínuo.</li>
+                <li><b>Atenção Crítica:</b> Nunca aperte o botão pequeno de <b>pareamento acima do C1</b> enquanto estiver voando — ele desconecta o Bluetooth imediatamente!</li>
+              </ol>
+            </div>
+            <div class="guide-card">
+              <div class="step-badge">OPÇÃO B — XBOX / PLAYSTATION / USB</div>
+              <h3>Controles USB ou Bluetooth Comuns</h3>
+              <ol class="checklist">
+                <li>Conecte um controle Xbox (USB ou BT), DualShock 4, DualSense, 8BitDo ou GameSir em modo HID ao computador.</li>
+                <li>Pressione qualquer botão (como <b>A / ✕</b> ou mexa um stick) para o navegador Chrome/Edge detectar automaticamente via Gamepad API.</li>
+                <li>Mapeamento equivalente em PlayStation/Xbox: <code>R2/RT</code> = Gatilho Direito, <code>L2/LT</code> = Gatilho Esquerdo, <code>R1/RB</code> = Ombro Direito, <code>L1/LB</code> = Ombro Esquerdo, <code>Y/△</code> = Topo, <code>B/○</code> = Direita, <code>A/✕</code> = Baixo, <code>X/□</code> = Esquerda.</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aba 3: Como Pilotar e Modos Inteligentes -->
+      <div role="tabpanel" aria-labelledby="tab-tut-sticks" hidden="until-found">
+        <div class="tabpanel-inner">
+          <h3>Significado dos Analógicos no Voo (Modo 2 — Padrão DJI)</h3>
+          <div class="sticks-tut-grid">
+            <div class="stick-doc-card">
+              <img src="/assets/tello/meiguoshou_zuo.png" alt="Diagrama stick esquerdo modo 2: subir, descer e girar">
+              <div>
+                <h4>Analógico Esquerdo (Throttle &amp; Yaw)</h4>
+                <ul class="checklist">
+                  <li><b>Para Cima / Para Baixo:</b> Aumenta ou reduz a altura (sobe e desce verticalmente).</li>
+                  <li><b>Para Esquerda / Para Direita:</b> Gira o nariz do drone no próprio eixo (Yaw).</li>
+                </ul>
+              </div>
+            </div>
+            <div class="stick-doc-card">
+              <img src="/assets/tello/meiguoshou_you.png" alt="Diagrama stick direito modo 2: frente, trás e inclinação lateral">
+              <div>
+                <h4>Analógico Direito (Pitch &amp; Roll)</h4>
+                <ul class="checklist">
+                  <li><b>Para Cima / Para Baixo:</b> Voa para a frente (na direção da câmera) ou para trás.</li>
+                  <li><b>Para Esquerda / Para Direita:</b> Desloca lateralmente para esquerda ou direita mantendo a frente apontada.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <h4>Modos Automáticos &amp; Inteligentes do Tello</h4>
+          <div class="smart-modes-grid">
+            <div class="smart-card">
+              <img src="/assets/tello/pic_guide_mode_throw_go_s.png" alt="Throw and Go">
+              <b>Throw &amp; Go</b><span>Motores giram devagar; jogue suavemente para o alto em 5s para pairar.</span>
+            </div>
+            <div class="smart-card">
+              <img src="/assets/tello/pic_guide_mode_bounce_s.png" alt="Modo Bounce">
+              <b>Modo Bounce</b><span>Sobe e desce automaticamente entre 0,5 m e 1,2 m sobre superfície plana.</span>
+            </div>
+            <div class="smart-card">
+              <img src="/assets/tello/pic_guide_mode_roll_s.png" alt="Flips 8D">
+              <b>8D Flips</b><span>Cambalhotas rápidas em 8 direções (bateria &gt; 50% e espaço livre).</span>
+            </div>
+            <div class="smart-card">
+              <img src="/assets/tello/pic_guide_mode_360_s.png" alt="Modo 360">
+              <b>360° Vídeo</b><span>Gira suavemente em torno de si enquanto você grava a cena.</span>
+            </div>
+            <div class="smart-card">
+              <img src="/assets/tello/pic_guide_mode_circle_s.png" alt="Círculo">
+              <b>Círculo</b><span>Orbite um objeto a ~2 m de raio mantendo o enquadramento.</span>
+            </div>
+            <div class="smart-card">
+              <img src="/assets/tello/pic_guide_mode_up_out_s.png" alt="Up and Away">
+              <b>Up &amp; Away</b><span>Sobe e recua afastando a câmera em plano aberto.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- =========================================================
+       MODAL 4: MÍDIA GRAVADA (MP4/JPG), LOGS & COLETOR PERSISTENTE
+       ========================================================= -->
+  <dialog id="dialog-media" class="modal-dialog modal-xl" aria-labelledby="title-media" closedby="any">
+    <div class="modal-header">
+      <h2 id="title-media">Gravações, Console de Logs &amp; Coletor de Análise Posterior</h2>
+      <button type="button" class="btn-close" commandfor="dialog-media" command="close" aria-label="Fechar janela">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Mídia e logs" data-tab-group="media">
+        <button type="button" role="tab" id="tab-media-gallery" aria-selected="true" focusgroupstart>Vídeos MP4 &amp; Fotos</button>
+        <button type="button" role="tab" id="tab-media-logs">Logs em Tempo Real</button>
+        <button type="button" role="tab" id="tab-media-collector">Coletor &amp; Análise Posterior</button>
+      </div>
+
+      <!-- Aba Galeria -->
+      <div role="tabpanel" aria-labelledby="tab-media-gallery" tabindex="0">
+        <div class="tabpanel-inner">
+          <div class="row-actions">
+            <button type="button" id="btn-refresh-media" class="btn-secondary">Atualizar Galeria</button>
+            <span class="muted-text" id="media-count-label">Arquivos salvos na pasta <code>tello-web/media/</code></span>
+          </div>
+          <div class="media-player-box" id="media-preview-box" hidden></div>
+          <div class="media-split">
+            <div>
+              <h4>Vídeos Gravados (MP4)</h4>
+              <div id="videos-list" class="media-list"></div>
+            </div>
+            <div>
+              <h4>Fotos Capturadas (JPG)</h4>
+              <div id="photos-list" class="media-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aba Console de Logs -->
+      <div role="tabpanel" aria-labelledby="tab-media-logs" hidden="until-found">
+        <div class="tabpanel-inner">
+          <div class="logs-toolbar">
+            <select id="log-filter-cat" aria-label="Filtrar categoria de log">
+              <option value="ALL">Todas categorias</option>
+              <option value="TX">TX (Enviados)</option>
+              <option value="RX">RX (Recebidos/ACK)</option>
+              <option value="CMD">CMD (Comandos)</option>
+              <option value="TLM">TLM (Telemetria)</option>
+              <option value="VID">VID (Vídeo H.264)</option>
+              <option value="BLE">BLE (Controle T1d)</option>
+              <option value="HTTP">HTTP (API REST)</option>
+              <option value="WS">WS (WebSockets)</option>
+              <option value="UI">UI (Navegador)</option>
+              <option value="NOTE">NOTE (Anotações)</option>
+              <option value="SYS">SYS (Sistema)</option>
+              <option value="ERR">ERR (Erros)</option>
+            </select>
+            <input type="search" id="log-search" placeholder="Filtrar título, cmd 0x..., hex..." aria-label="Buscar nos logs">
+            <label class="collector-check"><input type="checkbox" id="chk-verbose-sticks"><span>Sticks 50Hz</span></label>
+            <label class="collector-check"><input type="checkbox" id="chk-verbose-tlm"><span>Telemetria 10Hz</span></label>
+            <a class="btn-secondary link-btn" href="/api/logs/export.log" download="tello_logs.log">Baixar .log</a>
+            <a class="btn-secondary link-btn" href="/api/logs/export.csv" download="tello_telemetry.csv">Baixar .csv</a>
+            <button type="button" id="btn-clear-logs" class="btn-outline">Limpar</button>
+          </div>
+          <div class="note-bar">
+            <label class="sr-only" for="input-log-note">Observação do operador</label>
+            <input type="text" id="input-log-note" placeholder="Registrar observação com timestamp no coletor (ex.: vídeo congelou ao acelerar)...">
+            <button type="button" id="btn-add-log-note" class="btn-secondary">Marcar Nota</button>
+          </div>
+          <div class="log-console" id="log-console" aria-live="off"></div>
+        </div>
+      </div>
+
+      <!-- Aba Coletor Persistente & Análise Posterior -->
+      <div role="tabpanel" aria-labelledby="tab-media-collector" hidden="until-found">
+        <div class="tabpanel-inner">
+          <div class="collector-card">
+            <div class="collector-head">
+              <div>
+                <div class="step-badge" id="collector-badge">COLETOR EM DISCO ATIVO</div>
+                <h3 id="collector-active-info">Sessão atual: carregando...</h3>
+                <p class="muted-text" id="collector-metrics-line">Eventos: 0 · Pacotes TX/RX: 0/0 · Vídeo RX: 0 · Pasta: tello-web/media/logs/</p>
+              </div>
+              <div class="row-actions">
+                <button type="button" id="btn-col-new-session" class="btn-primary">Nova Sessão</button>
+                <button type="button" id="btn-col-toggle" class="btn-secondary">Pausar Coleta</button>
+                <a class="btn-secondary link-btn" id="btn-col-download-active" href="#">Baixar Sessão Atual (.zip)</a>
+              </div>
+            </div>
+
+            <div class="collector-options">
+              <label class="collector-check">
+                <input type="checkbox" id="chk-col-enabled" checked>
+                <span>Gravação contínua em disco (app + comunicação)</span>
+              </label>
+              <label class="collector-check">
+                <input type="checkbox" id="chk-col-packets" checked>
+                <span>Capturar pacotes UDP/BLE (.jsonl + .pcap Wireshark)</span>
+              </label>
+              <label class="collector-check">
+                <input type="checkbox" id="chk-col-sticks50">
+                <span>Gravar todos sticks 50Hz brutos (20ms)</span>
+              </label>
+              <label class="collector-check">
+                <input type="checkbox" id="chk-col-vidraw">
+                <span>Gravar cada datagrama bruto de vídeo (:6038)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="row-actions">
+            <button type="button" id="btn-refresh-sessions" class="btn-secondary">Atualizar Sessões Salvas</button>
+            <span class="muted-text">Todas as sessões ficam isoladas em <code>tello-web/media/logs/</code> (inclui <code>.pcap</code>, <code>.jsonl</code>, <code>.log</code>, <code>.csv</code> e <code>RELATORIO_SESSAO.md</code>).</span>
+          </div>
+
+          <div tabindex="0" role="region" aria-labelledby="sessions-table-caption" class="table-wrapper">
+            <table class="data-table sessions-table">
+              <caption id="sessions-table-caption">Sessões de log gravadas para análise posterior</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Sessão / Início</th>
+                  <th scope="col">Modo / Duração</th>
+                  <th scope="col">Comunicação &amp; Vídeo</th>
+                  <th scope="col">Tamanho</th>
+                  <th scope="col">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="sessions-tbody"></tbody>
+            </table>
+          </div>
+
+          <section id="session-analysis-panel" class="analysis-panel" hidden>
+            <div class="collector-head">
+              <div>
+                <h4 id="analysis-title">Análise da Sessão</h4>
+                <p class="muted-text" id="analysis-subtitle"></p>
+              </div>
+              <div class="row-actions" id="analysis-download-links"></div>
+            </div>
+
+            <div id="analysis-diags-list" class="diag-list"></div>
+
+            <div tabindex="0" role="region" aria-labelledby="cmd-stats-caption" class="table-wrapper">
+              <table class="data-table cmd-stats-table">
+                <caption id="cmd-stats-caption">Estatísticas de comandos binários trocados na sessão</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Cmd ID</th>
+                    <th scope="col">Nome</th>
+                    <th scope="col">TX</th>
+                    <th scope="col">RX</th>
+                    <th scope="col">ACK</th>
+                    <th scope="col">RTT Médio / Máx</th>
+                  </tr>
+                </thead>
+                <tbody id="analysis-cmd-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="analysis-errors-box">
+              <h5>Erros, Avisos &amp; Marcos Críticos</h5>
+              <div id="analysis-errors-list" class="log-console log-console-compact"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

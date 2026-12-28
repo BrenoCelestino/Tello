@@ -1,0 +1,38 @@
+# Ambientes, caches e ferramentas locais (recriaveis)
+.venv/
+.cache/
+.tools/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+
+# Repositorio externo clonado (REA)
+rea/
+
+# Binarios, APKs (originais de engenharia reversa e builds), executaveis e assinaturas
+software/
+dist/
+*.apk
+*.aab
+*.exe
+*.msi
+*.zip
+*.jar
+*.jks
+*.keystore
+
+# Builds Android / Gradle
+tello-modern-android/.gradle/
+tello-modern-android/build/
+tello-modern-android/app/build/
+tello-modern-android/local.properties
+
+# Midias e logs gerados em runtime
+tello-web/media/
+*.log
+
+# Sistema / IDE
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

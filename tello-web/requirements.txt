@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+websockets
+av
+bleak
+pillow
+pytest
+httpx

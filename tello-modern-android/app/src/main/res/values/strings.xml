@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tello Modern</string>
+    <string name="connect">CONECTAR</string>
+    <string name="disconnect">DESCONECTAR</string>
+    <string name="takeoff">DECOLAR</string>
+    <string name="land">POUSAR</string>
+    <string name="cancel_land">FREIO</string>
+    <string name="emergency">EMERGÊNCIA</string>
+    <string name="throw_go">THROW &amp; GO</string>
+    <string name="palm_land">PALM LAND</string>
+    <string name="bounce">BOUNCE</string>
+    <string name="flip">FLIP</string>
+    <string name="photo">FOTO</string>
+    <string name="record_mp4">GRAVAR</string>
+    <string name="stop_rec">PARAR REC</string>
+    <string name="fast_mode">NORMAL</string>
+    <string name="controller_btn">CONTROLE</string>
+    <string name="calibration_btn">CALIBRAR</string>
+    <string name="tutorial_btn">TUTORIAL</string>
+    <string name="media_logs_btn">MÍDIA &amp; LOGS</string>
+    <string name="logs">LOGS</string>
+    <string name="settings">CONFIG</string>
+    <string name="wifi_bind">WI-FI</string>
+    <string name="mode_real">REAL</string>
+    <string name="mode_sim">SIMULADOR</string>
+</resources>
