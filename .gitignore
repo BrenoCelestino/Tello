@@ -1,7 +1,7 @@
 # Ambientes, caches e ferramentas locais (recriaveis)
 .venv/
 .cache/
-.tools/
+.tools/*
 .pytest_cache/
 __pycache__/
 *.py[cod]
@@ -20,6 +20,9 @@ dist/
 *.jar
 *.jks
 *.keystore
+
+# Manter apenas a chave de assinatura release Android no repo privado
+!.tools/tello-modern-release.jks
 
 # Builds Android / Gradle
 tello-modern-android/.gradle/

@@ -7,7 +7,7 @@ Projeto de reimplementação moderna de controle para o drone **DJI / Ryze Tello
 - **`analysis/`** — Artefatos e relatórios da análise técnica do protocolo.
 - **`scripts/`** — Scripts auxiliares PowerShell/Python de ambiente e execução (`env.ps1`, `start-web.ps1`, `bootstrap_tools.py`).
 
-> **Política de Backup:** Nenhum APK original (`software/tello.apk`), APK compilado (`dist/*.apk`), executável, chave de assinatura (`.jks`), cache (`.cache/`), toolchain (`.tools/`), ambiente virtual (`.venv/`) ou repositório externo (`rea/`) é versionado neste repositório.
+> **Política de Backup:** Nenhum APK original (`software/tello.apk`), APK compilado (`dist/*.apk`), executável, cache (`.cache/`), ambiente virtual (`.venv/`), repositório externo (`rea/`) ou demais arquivos de `.tools/` é versionado neste repositório. Apenas a chave de assinatura release Android (`.tools/tello-modern-release.jks`) está incluída neste backup privado.
 
 ---
 
@@ -67,6 +67,6 @@ python -m venv .venv
    ```powershell
    gradle assembleDebug --no-daemon
    ```
-   Para build `release` assinado, forneça um keystore em `../.tools/tello-modern-release.jks` e as variáveis de ambiente `TELLO_KEYSTORE_PASS` e `TELLO_KEY_PASS`.
+   Para build `release` assinado, a chave `.tools/tello-modern-release.jks` já está versionada neste repositório privado; basta definir as variáveis de ambiente `TELLO_KEYSTORE_PASS` e `TELLO_KEY_PASS`.
 
 > **Nota sobre `scripts/bootstrap_tools.py`:** Se quiser baixar automaticamente o toolchain isolado local (JDK, Node, Android command-line tools, Gradle), ajuste a constante `ROOT` no topo de `scripts/bootstrap_tools.py` para o caminho onde você clonou o repositório.
